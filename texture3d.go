@@ -198,7 +198,8 @@ var textureCall = func(s *Server, r *http.Request, path string, payload map[stri
 // textureInputsFromWorksCall fetches the works list; also replaceable for tests.
 var textureInputsFromWorksCall = func(s *Server, r *http.Request) string {
 	return s.callUpstreamRaw(r, http.MethodPost, ModeConcept,
-		"/api/game3d/general_info/get_works_list", []byte("{}"))
+		"/api/game3d/general_info/get_works_list",
+		[]byte(`{"worksPipeline":0,"offset":0,"limit":30,"requestId":"go`+randomNonce(12)+`"}`))
 }
 
 // textureInputs mirrors the fields a geometry task exposes for texturing.

@@ -265,7 +265,12 @@ func (s *Server) HandleMainCreationsList(w http.ResponseWriter, r *http.Request)
 // Lists concept works; handles upstream multi-line JSON envelopes.
 func (s *Server) HandleText3DWorks(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query().Get("pipeline")
-	payload := map[string]interface{}{}
+	payload := map[string]interface{}{
+		"worksPipeline": 0,
+		"offset":        0,
+		"limit":         30,
+		"requestId":     "go" + randomNonce(12),
+	}
 	if q != "" {
 		var n int
 		if json.Unmarshal([]byte(q), &n) == nil {

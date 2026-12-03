@@ -281,7 +281,12 @@ func (s *Server) collectMainAssets(limit, offset int) ([]AssetItem, int) {
 }
 
 func (s *Server) collectConceptAssets(limit int) ([]AssetItem, int) {
-	payload := map[string]interface{}{}
+	payload := map[string]interface{}{
+		"worksPipeline": 0,
+		"offset":        0,
+		"limit":         limit,
+		"requestId":     "go" + randomNonce(12),
+	}
 	raw, _ := json.Marshal(payload)
 	// Concept works payloads are large (>2KB); parse the untruncated body.
 	res := s.callUpstream(r2(), http.MethodPost, ModeConcept, "/api/game3d/general_info/get_works_list", raw)

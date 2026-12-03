@@ -127,7 +127,11 @@ var (
 		return s.callUpstreamJSON(r, http.MethodPost, ModeConcept, path, payload)
 	}
 	imageWorksQueryCall = func(s *Server, r *http.Request, worksID string) string {
-		body, _ := json.Marshal(map[string]interface{}{"worksIds": []string{worksID}})
+		body, _ := json.Marshal(map[string]interface{}{
+			"worksPipeline": 0,
+			"worksIds":      []string{worksID},
+			"requestId":     "go" + randomNonce(12),
+		})
 		return s.callUpstreamRaw(r, http.MethodPost, ModeConcept,
 			"/api/game3d/general_info/get_works_list", body)
 	}
