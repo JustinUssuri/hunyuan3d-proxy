@@ -222,47 +222,88 @@ func (ls *LoginService) jointLogin(typ, jsCode, appID string) map[string]interfa
 		_ = resp.Body.Close()
 		setN := ls.captureSetCookies(resp)
 
-		var env struct {
-			ErrNo  int    `json:"errNo"`
-			ErrMsg string `json:"errMsg"`
-			Data   struct {
-				Token  string `json:"token"`
-				UserID string `json:"userId"`
-				OpenID string `json:"openId"`
+		var top struct {
+			ErrNo       int    `json:"errNo"`
+			ErrMsg      string `json:"errMsg"`
+			Token       string `json:"token"`
+			UserID      string `json:"userId"`
+			OpenID      string `json:"openId"`
+			IsBindPhone *bool  `json:"isBindPhone"`
+			Registered  *bool  `json:"registered"`
+			Data        struct {
+				Token       string `json:"token"`
+				UserID      string `json:"userId"`
+				OpenID      string `json:"openId"`
+				IsBindPhone *bool  `json:"isBindPhone"`
+				Registered  *bool  `json:"registered"`
 			} `json:"data"`
 		}
-		_ = json.Unmarshal(body, &env)
+		_ = json.Unmarshal(body, &top)
+
+		tok := top.Data.Token
+		if tok == "" {
+			tok = top.Token
+		}
+		uid := top.Data.UserID
+		if uid == "" {
+			uid = top.UserID
+		}
+
+		// Follow official /scan flow: call GET /api/3d/getuserinfo to fetch userId/token
+		// (or detect 20003 "用户未注册" when WeChat is not yet bound to a phone).
+		uiStatus, uiCode, uiMsg, uiUID, uiTok := ls.fetchUserInfo()
+		if uid == "" {
+			uid = uiUID
+		}
+		if tok == "" {
+			tok = uiTok
+		}
+		if tok == "" {
+			tok = jarValue(ls.srv.Jar, "hunyuan_token")
+		}
 
 		mirror := map[string]string{}
-		if env.Data.Token != "" {
-			mirror["hy_token"] = env.Data.Token
-			mirror["hy3d_token"] = env.Data.Token
+		if tok != "" {
+			mirror["hy_token"] = tok
+			mirror["hy3d_token"] = tok
 		}
-		if env.Data.UserID != "" {
-			mirror["hy_user"] = env.Data.UserID
-			mirror["m.Iq"] = env.Data.UserID
-			mirror["x_hunyuan_inner_user_id"] = env.Data.UserID
+		if uid != "" {
+			mirror["hy_user"] = uid
+			mirror["m.Iq"] = uid
+			mirror["x_hunyuan_inner_user_id"] = uid
 		}
 		mirrorN := 0
 		if len(mirror) > 0 {
 			mirrorN = ls.storeCookies(mirror)
 		}
 
+		unregistered := uiCode == "20003" ||
+			(top.IsBindPhone != nil && !*top.IsBindPhone) ||
+			(top.Data.IsBindPhone != nil && !*top.Data.IsBindPhone) ||
+			(top.Registered != nil && !*top.Registered) ||
+			(top.Data.Registered != nil && !*top.Data.Registered)
+
 		snippet := string(body)
 		if len(snippet) > 240 {
 			snippet = snippet[:240] + "..."
 		}
 		last = map[string]interface{}{
-			"ok":        env.ErrNo == 0 || ls.srv.Jar.HasSessionHeuristic(),
-			"type":      t,
-			"status":    resp.StatusCode,
-			"errNo":     env.ErrNo,
-			"errMsg":    env.ErrMsg,
-			"setCookie": setN,
-			"mirrored":  mirrorN,
-			"body":      snippet,
+			"ok":           !unregistered && resp.StatusCode < 400 && (uiStatus == 200 || uid != ""),
+			"unregistered": unregistered,
+			"errorCode":    uiCode,
+			"errorMessage": uiMsg,
+			"type":         t,
+			"status":       resp.StatusCode,
+			"errNo":        top.ErrNo,
+			"errMsg":       top.ErrMsg,
+			"setCookie":    setN,
+			"mirrored":     mirrorN,
+			"body":         snippet,
 		}
-		if ls.srv.Jar.HasSessionHeuristic() && resp.StatusCode < 400 {
+		if unregistered {
+			return last
+		}
+		if (uiStatus == 200 || ls.srv.Jar.HasSessionHeuristic()) && resp.StatusCode < 400 {
 			return last
 		}
 	}
@@ -270,6 +311,52 @@ func (ls *LoginService) jointLogin(typ, jsCode, appID string) map[string]interfa
 		last = map[string]interface{}{"ok": false, "error": "no attempt"}
 	}
 	return last
+}
+
+func (ls *LoginService) fetchUserInfo() (status int, errCode, errMsg, userID, token string) {
+	req, err := http.NewRequest(http.MethodGet, ls.srv.Cfg.Upstream+"/api/3d/getuserinfo", nil)
+	if err != nil {
+		return 0, "", err.Error(), "", ""
+	}
+	req.Header.Set("User-Agent", DefaultUA)
+	req.Header.Set("Accept", "application/json, text/plain, */*")
+	req.Header.Set("Origin", "https://"+UpstreamHost)
+	req.Header.Set("Referer", RefererFor(ModeMain))
+	req.Header.Set("x-source", "web")
+	req.Header.Set("x-product", "hunyuan3d")
+	req.Header.Set("Trace-Id", randomNonce(32))
+	if c := ls.srv.Jar.CookieHeader(); c != "" {
+		req.Header.Set("Cookie", c)
+	}
+	resp, err := (&http.Client{Timeout: 15 * time.Second}).Do(req)
+	if err != nil {
+		return 0, "", err.Error(), "", ""
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 16384))
+	ls.captureSetCookies(resp)
+	var parsed struct {
+		UserID string `json:"userId"`
+		Token  string `json:"token"`
+		Error  struct {
+			Code    string `json:"code"`
+			Message string `json:"message"`
+		} `json:"error"`
+		Data struct {
+			UserID string `json:"userId"`
+			Token  string `json:"token"`
+		} `json:"data"`
+	}
+	_ = json.Unmarshal(b, &parsed)
+	uid := parsed.UserID
+	if uid == "" {
+		uid = parsed.Data.UserID
+	}
+	tok := parsed.Token
+	if tok == "" {
+		tok = parsed.Data.Token
+	}
+	return resp.StatusCode, parsed.Error.Code, parsed.Error.Message, uid, tok
 }
 
 func (ls *LoginService) currentState() LoginState {

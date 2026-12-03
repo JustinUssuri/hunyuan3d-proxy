@@ -170,7 +170,12 @@ func wxPoll(ls *LoginService, id string) map[string]interface{} {
 
 func wxFinish(ls *LoginService, s *wxQRSession) error {
 	result := ls.jointLogin("wechat", s.code, wxAppID)
-	if ls.srv.Jar.HasSessionHeuristic() {
+	if unreg, _ := result["unregistered"].(bool); unreg {
+		ls.srv.Jar.Clear()
+		_ = ls.srv.Jar.Save()
+		return fmt.Errorf("该微信尚未在 3d.hunyuan.tencent.com 注册/绑定手机号（错误码 20003）：请先在官网扫码绑定手机号，或从已登录官网的浏览器导入 Cookie")
+	}
+	if ok, _ := result["ok"].(bool); ok || ls.srv.Jar.HasSessionHeuristic() {
 		s.status = "success"
 		s.message = "登录成功，会话已写入"
 		return nil
@@ -179,7 +184,7 @@ func wxFinish(ls *LoginService, s *wxQRSession) error {
 	if len(snippet) > 120 {
 		snippet = snippet[:120]
 	}
-	return fmt.Errorf("code 已拿到但 /api/login/joint 未下发会话（%s），请用 Cookie 导入", snippet)
+	return fmt.Errorf("code 已拿到但 /api/login/joint 未下发有效会话（%s），请用 Cookie 导入", snippet)
 }
 
 func wxPublic(s *wxQRSession, ls *LoginService) map[string]interface{} {
