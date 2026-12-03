@@ -181,12 +181,10 @@ func (s *Server) HandleText3DTexture(w http.ResponseWriter, r *http.Request) {
 		res["error"] = err.Error()
 	}
 	// Surface the new worksId so the caller can poll it directly.
-	if body, ok := raw.(map[string]interface{}); ok {
-		if wid, ok := body["worksId"].(string); ok && wid != "" {
-			res["worksId"] = wid
-			res["hint"] = "轮询 GET /api/text3d/works，完成后取 resultUrls.texturePaintingRsp.glbUrl（成品），" +
-				"先看 glb 是否 materials>0 再判定成功"
-		}
+	if wid := extractWorksID(raw); wid != "" {
+		res["worksId"] = wid
+		res["hint"] = "轮询 GET /api/text3d/works（或 GET /api/image3d/status?worksId=" + wid +
+			"），完成后取 resultUrls.texturePaintingRsp.glbUrl（成品），先看 glb 是否 materials>0 再判定成功"
 	}
 	writeOK(w, res)
 }

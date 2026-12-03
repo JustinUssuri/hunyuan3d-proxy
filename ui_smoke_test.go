@@ -172,7 +172,10 @@ func TestOpenAPIContract(t *testing.T) {
 	if len(spec.Paths) < 30 {
 		t.Fatalf("openapi paths = %d, want >= 30", len(spec.Paths))
 	}
-	for _, p := range []string{"/api/health", "/api/login/status", "/api/text3d/assets"} {
+	for _, p := range []string{
+		"/api/health", "/api/login/status", "/api/text3d/assets",
+		"/api/image3d/upload", "/api/image3d/generate", "/api/image3d/status",
+	} {
 		if _, ok := spec.Paths[p]; !ok {
 			t.Errorf("openapi.json missing documented path %s", p)
 		}

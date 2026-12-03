@@ -115,13 +115,16 @@ func buildMux(s *Server, login *LoginService) http.Handler {
 		s.HandleCredit(w, r, which)
 	})
 
-	// ---------- text-to-3D helpers (Go-side wrappers) ----------
+	// ---------- text-to-3D & image-to-3D helpers (Go-side wrappers) ----------
 	mux.HandleFunc("/api/text3d/generate", s.HandleText3DGenerate)
 	mux.HandleFunc("/api/text3d/works", s.HandleText3DWorks)
 	mux.HandleFunc("/api/text3d/main", s.HandleMainText3D)
 	mux.HandleFunc("/api/text3d/main/list", s.HandleMainCreationsList)
 	mux.HandleFunc("/api/text3d/assets", s.HandleAssetBoard)
 	mux.HandleFunc("/api/text3d/texture", s.HandleText3DTexture)
+	mux.HandleFunc("/api/image3d/upload", s.HandleImage3DUpload)
+	mux.HandleFunc("/api/image3d/generate", s.HandleImage3DGenerate)
+	mux.HandleFunc("/api/image3d/status", s.HandleImage3DStatus)
 
 	// ---------- official Tencent Cloud ai3d API 3.0 ----------
 	// Docs: https://cloud.tencent.com/document/product/1804/120829

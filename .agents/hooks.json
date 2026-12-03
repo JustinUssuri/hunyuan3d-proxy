@@ -1,0 +1,11 @@
+{
+  "harness-doc-guard": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "./scripts/stop-harness-check.sh",
+        "timeout": 10
+      }
+    ]
+  }
+}
