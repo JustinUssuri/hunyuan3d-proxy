@@ -341,23 +341,14 @@ func (s *Server) collectConceptAssets(limit int) ([]AssetItem, int) {
 					}
 				}
 			}
-			for mk, mv := range mi {
-				if mm, ok := mv.(map[string]interface{}); ok {
-					for uk, uv := range mm {
-						if u, ok := uv.(string); ok && strings.HasPrefix(u, "http") {
-							key := mk + "." + uk
-							if _, exists := item.Assets[key]; !exists {
-								item.Assets[key] = u
-							}
-						}
-					}
-				}
-			}
+			flattenURLMap("", mi, item.Assets)
 		}
 		item.PreviewURL = firstURL(item.Assets,
+			"texturePaintingRsp.imageUrl", "geometryGenerationRsp.texturePaintingRsp.imageUrl",
 			"conceptImage", "conceptDesignRsp.imageUrl", "geometryGenerationRsp.imageUrl",
 			"singleImage", "view_front")
 		item.PrimaryModel = firstURL(item.Assets,
+			"texturePaintingRsp.glbUrl", "geometryGenerationRsp.texturePaintingRsp.glbUrl",
 			"geometryGenerationRsp.glbUrl", "geometryGenerationRsp.fbxUrl",
 			"modelInfo.glbUrl", "glbUrl")
 		for k, v := range item.Assets {

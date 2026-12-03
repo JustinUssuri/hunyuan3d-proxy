@@ -345,22 +345,14 @@ func (s *Server) HandleImage3DStatus(w http.ResponseWriter, r *http.Request) {
 	if mi, ok := found["modelInfo"].(map[string]interface{}); ok {
 		errMsg = asString(mi["errorMsg"])
 		errCode = mi["errorCode"]
-		for mk, mv := range mi {
-			mm, ok := mv.(map[string]interface{})
-			if !ok {
-				continue
-			}
-			for uk, uv := range mm {
-				if u, ok := uv.(string); ok && strings.HasPrefix(u, "http") {
-					assets[mk+"."+uk] = u
-				}
-			}
-		}
+		flattenURLMap("", mi, assets)
 	}
 
 	primaryModel := firstURL(assets,
 		"texturePaintingRsp.glbUrl",
+		"geometryGenerationRsp.texturePaintingRsp.glbUrl",
 		"texturePaintingRsp.fbxUrl",
+		"geometryGenerationRsp.texturePaintingRsp.fbxUrl",
 		"geometryGenerationRsp.glbUrl",
 		"geometryGenerationRsp.fbxUrl",
 		"modelInfo.glbUrl",
@@ -368,12 +360,15 @@ func (s *Server) HandleImage3DStatus(w http.ResponseWriter, r *http.Request) {
 	)
 	previewURL := firstURL(assets,
 		"texturePaintingRsp.imageUrl",
+		"geometryGenerationRsp.texturePaintingRsp.imageUrl",
 		"geometryGenerationRsp.imageUrl",
 		"conceptDesignRsp.imageUrl",
 		"singleImage",
 	)
 	hasTexture := assets["texturePaintingRsp.glbUrl"] != "" ||
-		assets["texturePaintingRsp.pbrImageUrl"] != ""
+		assets["texturePaintingRsp.pbrImageUrl"] != "" ||
+		assets["geometryGenerationRsp.texturePaintingRsp.glbUrl"] != "" ||
+		assets["geometryGenerationRsp.texturePaintingRsp.pbrImageUrl"] != ""
 
 	writeOKMode(w, ModeConcept, map[string]interface{}{
 		"worksId":         worksID,
@@ -634,4 +629,23 @@ func compactBody(raw interface{}) string {
 		return s[:240] + "..."
 	}
 	return s
+}
+
+func flattenURLMap(prefix string, m map[string]interface{}, out map[string]string) {
+	for k, v := range m {
+		key := k
+		if prefix != "" {
+			key = prefix + "." + k
+		}
+		switch val := v.(type) {
+		case string:
+			if strings.HasPrefix(val, "http") {
+				if _, exists := out[key]; !exists {
+					out[key] = val
+				}
+			}
+		case map[string]interface{}:
+			flattenURLMap(key, val, out)
+		}
+	}
 }

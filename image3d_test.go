@@ -242,6 +242,40 @@ func TestImage3DStatusPrefersTexturedGLB(t *testing.T) {
 	}
 }
 
+func TestImage3DStatusPrefersNestedV36TexturedGLB(t *testing.T) {
+	srv := imageTestServer(t)
+
+	prevQuery := imageWorksQueryCall
+	defer func() { imageWorksQueryCall = prevQuery }()
+
+	imageWorksQueryCall = func(_ *Server, _ *http.Request, worksID string) string {
+		return `{"errNo":0,"errMsg":"success","data":{"list":[{` +
+			`"worksId":"` + worksID + `",` +
+			`"worksPipeline":2,"pipelineStatus":2,"modelVersion":"v3.6",` +
+			`"modelInfo":{` +
+			`"geometryGenerationRsp":{` +
+			`"glbUrl":"https://cdn/white.glb","fbxUrl":"https://cdn/white.fbx",` +
+			`"texturePaintingRsp":{"glbUrl":"https://cdn/v36-textured.glb","pbrImageUrl":"https://cdn/pbr.jpg","imageUrl":"https://cdn/tex-preview.png"}` +
+			`}}}]}}`
+	}
+
+	rec := httptest.NewRecorder()
+	srv.HandleImage3DStatus(rec, httptest.NewRequest(http.MethodGet, "/api/image3d/status?worksId=work-v36-1", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	d := dataMap(t, decodeEnvelope(t, rec))
+	if d["hasTexture"] != true {
+		t.Fatalf("hasTexture=%v, want true for nested v3.6 texturePaintingRsp", d["hasTexture"])
+	}
+	if d["primaryModelUrl"] != "https://cdn/v36-textured.glb" {
+		t.Fatalf("primaryModelUrl=%v, want v36-textured.glb", d["primaryModelUrl"])
+	}
+	if d["previewUrl"] != "https://cdn/tex-preview.png" {
+		t.Fatalf("previewUrl=%v, want tex-preview.png", d["previewUrl"])
+	}
+}
+
 func TestTextureExtractsNestedDataWorksID(t *testing.T) {
 	srv := imageTestServer(t)
 	prevSubmit := textureCall
