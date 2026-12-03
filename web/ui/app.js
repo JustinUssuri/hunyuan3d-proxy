@@ -13,9 +13,16 @@
     return "http://127.0.0.1:8811";
   }
 
-  // 同源自连接：控制台始终由代理自身托管，无需手动填 Proxy 地址。
+  function mountPrefix() {
+    if (!window.location || !window.location.pathname) return "";
+    const p = window.location.pathname;
+    if (p === "/hunyuan3d" || p.startsWith("/hunyuan3d/")) return "/hunyuan3d";
+    return "";
+  }
+
+  // 同源自连接：控制台始终由代理自身托管（兼容子路径挂载，如 /hunyuan3d/）。
   function base() {
-    return publicOrigin();
+    return publicOrigin() + mountPrefix();
   }
 
   // ---------- Toast ----------

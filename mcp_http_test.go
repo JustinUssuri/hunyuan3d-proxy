@@ -396,3 +396,32 @@ func TestMCPStdioRemoved(t *testing.T) {
 		t.Error("unexpected stdio reference in server identity")
 	}
 }
+
+func TestMCPPanelAndOriginBehindReverseProxy(t *testing.T) {
+	t.Setenv("MCP_HTTP_TOKEN", "")
+	h := mcpHTTPHandler(t)
+
+	req := httptest.NewRequest(http.MethodGet, "/api/mcp/panel", nil)
+	req.Header.Set("Origin", "https://dashboard.wyrmling.com")
+	req.Header.Set("X-Forwarded-Proto", "https")
+	req.Header.Set("X-Forwarded-Host", "dashboard.wyrmling.com")
+	req.Header.Set("X-Forwarded-Prefix", "/hunyuan3d")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("same-origin forwarded panel = %d (%s)", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), "https://dashboard.wyrmling.com/hunyuan3d/mcp") {
+		t.Errorf("panel endpoint missing forwarded prefix: %s", rec.Body.String())
+	}
+
+	// Mismatched Origin must still be rejected.
+	bad := httptest.NewRequest(http.MethodGet, "/api/mcp/panel", nil)
+	bad.Header.Set("Origin", "https://evil.example")
+	bad.Header.Set("X-Forwarded-Host", "dashboard.wyrmling.com")
+	badRec := httptest.NewRecorder()
+	h.ServeHTTP(badRec, bad)
+	if badRec.Code != http.StatusForbidden {
+		t.Errorf("mismatched origin = %d, want 403", badRec.Code)
+	}
+}

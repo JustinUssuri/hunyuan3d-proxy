@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"sync"
@@ -109,16 +110,27 @@ func mcpAuthorized(r *http.Request) bool {
 }
 
 // mcpLocalOrigin reports whether the request looks like it came from the local
-// console. Used as a second gate for browser-originated requests (defence in
-// depth against a page on another origin driving the endpoint).
+// console (loopback or same-origin via reverse proxy X-Forwarded-Host). Used as
+// a second gate for browser-originated requests (defence in depth against a
+// page on another origin driving the endpoint).
 func mcpLocalOrigin(r *http.Request) bool {
 	origin := r.Header.Get("Origin")
 	if origin == "" {
 		return true // non-browser client (curl, MCP client)
 	}
-	return strings.Contains(origin, "127.0.0.1") ||
+	if strings.Contains(origin, "127.0.0.1") ||
 		strings.Contains(origin, "localhost") ||
-		strings.Contains(origin, "[::1]")
+		strings.Contains(origin, "[::1]") {
+		return true
+	}
+	u, err := url.Parse(origin)
+	if err != nil || u.Host == "" {
+		return false
+	}
+	if xfHost := strings.TrimSpace(r.Header.Get("X-Forwarded-Host")); xfHost != "" && strings.EqualFold(u.Host, xfHost) {
+		return true
+	}
+	return r.Host != "" && strings.EqualFold(u.Host, r.Host)
 }
 
 // HandleMCP serves the Streamable HTTP MCP endpoint.
@@ -260,7 +272,16 @@ func (s *Server) HandleMCPPanel(mcp *mcpServer, stats *mcpHTTPStats) http.Handle
 			})
 		}
 
-		base := "http://" + r.Host
+		scheme := "http"
+		if p := strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")); p != "" {
+			scheme = p
+		}
+		host := r.Host
+		if fh := strings.TrimSpace(r.Header.Get("X-Forwarded-Host")); fh != "" {
+			host = fh
+		}
+		prefix := strings.TrimRight(strings.TrimSpace(r.Header.Get("X-Forwarded-Prefix")), "/")
+		base := scheme + "://" + host + prefix
 		authOn := mcpAuthEnabled()
 		resp := map[string]interface{}{
 			"enabled":      true,

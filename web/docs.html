@@ -18,20 +18,20 @@
   <div class="topbar">
     <strong>hunyuan3d-proxy API Doc</strong>
     <span class="warn">仅用于学习用途</span>
-    <a href="/openapi.json">openapi.json</a>
-    <a href="/">Web 控制台</a>
-    <a href="/docs">/docs</a>
+    <a href="openapi.json">openapi.json</a>
+    <a href="./">Web 控制台</a>
+    <a href="docs">刷新 /docs</a>
   </div>
   <div id="swagger-ui"></div>
   <div id="fallback">
     Swagger UI 资源加载失败（需要联网加载 CDN）。可直接查看
-    <a href="/openapi.json">/openapi.json</a> 原始规范，或离线导入 Swagger Editor。
+    <a href="openapi.json">openapi.json</a> 原始规范，或离线导入 Swagger Editor。
   </div>
   <script src="https://unpkg.com/swagger-ui-dist@5.17.14/swagger-ui-bundle.js" onerror="document.getElementById('fallback').style.display='block'"></script>
   <script>
     if (window.SwaggerUIBundle) {
       window.ui = SwaggerUIBundle({
-        url: "/openapi.json",
+        url: "openapi.json",
         dom_id: "#swagger-ui",
         deepLinking: true,
         docExpansion: "list",
