@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func imageTestServer(t *testing.T) *Server {
@@ -300,5 +301,24 @@ func TestTextureExtractsNestedDataWorksID(t *testing.T) {
 	d := dataMap(t, env)
 	if d["worksId"] != "tex-nested-99" {
 		t.Fatalf("worksId=%v, want tex-nested-99", d["worksId"])
+	}
+}
+
+func TestCOSUploadTimeoutConfig(t *testing.T) {
+	t.Setenv("COS_UPLOAD_TIMEOUT_SECONDS", "")
+	if got := cosUploadTimeout(); got != defaultCOSUploadTimeout {
+		t.Fatalf("default cosUploadTimeout()=%v, want %v", got, defaultCOSUploadTimeout)
+	}
+
+	t.Setenv("COS_UPLOAD_TIMEOUT_SECONDS", "420")
+	if got := cosUploadTimeout(); got != 420*time.Second {
+		t.Fatalf("override cosUploadTimeout()=%v, want 420s", got)
+	}
+
+	for _, bad := range []string{"0", "-5", "abc"} {
+		t.Setenv("COS_UPLOAD_TIMEOUT_SECONDS", bad)
+		if got := cosUploadTimeout(); got != defaultCOSUploadTimeout {
+			t.Fatalf("invalid %q cosUploadTimeout()=%v, want %v", bad, got, defaultCOSUploadTimeout)
+		}
 	}
 }

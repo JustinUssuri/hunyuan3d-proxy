@@ -17,6 +17,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"path"
 	"strconv"
 	"strings"
@@ -25,6 +26,20 @@ import (
 
 // imageUploadLimit caps incoming image uploads at 20 MiB.
 const imageUploadLimit = 20 << 20
+
+const defaultCOSUploadTimeout = 10 * time.Minute
+
+func cosUploadTimeout() time.Duration {
+	raw := strings.TrimSpace(os.Getenv("COS_UPLOAD_TIMEOUT_SECONDS"))
+	if raw == "" {
+		return defaultCOSUploadTimeout
+	}
+	secs, err := strconv.Atoi(raw)
+	if err != nil || secs <= 0 {
+		return defaultCOSUploadTimeout
+	}
+	return time.Duration(secs) * time.Second
+}
 
 // ViewsImage mirrors Concept Studio's viewsImage object (4-view or 8-view for v3.6).
 type ViewsImage struct {
@@ -570,7 +585,7 @@ func uploadToCOS(ticket *cosUploadTicket, contentType string, data []byte) error
 		req.Header.Set("x-cos-security-token", ticket.EncryptToken)
 	}
 
-	client := &http.Client{Timeout: 60 * time.Second}
+	client := &http.Client{Timeout: cosUploadTimeout()}
 	resp, err := client.Do(req)
 	if err != nil {
 		return err

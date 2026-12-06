@@ -85,7 +85,7 @@ func (s *Server) callUpstream(r *http.Request, method, mode, path string, body [
 		req.URL.RawQuery = merged.Encode()
 	}
 
-	client := &http.Client{Timeout: 30 * time.Second}
+	client := &http.Client{Timeout: 90 * time.Second}
 	resp, err := client.Do(req)
 	res.Duration = time.Since(start).String()
 	if err != nil {
